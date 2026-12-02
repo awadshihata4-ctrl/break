@@ -1,415 +1,701 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نظام مراقبة البريك - Break Monitor</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
-        :root { 
-            --bg-color: #f4f6f9; 
-            --card-bg: #ffffff; 
-            --text-color: #2c3e50; 
-            --btn-start: #0f9d58; 
-            --btn-end: #db4437; 
-            --status-available: #0f9d58; 
-            --status-break: #f4b400; 
-        }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: 'Cairo', sans-serif; background-color: var(--bg-color); padding: 20px; color: var(--text-color); }
-        .header { text-align: center; margin-bottom: 30px; }
-        .header h1 { font-size: 26px; font-weight: 700; color: #1a1a2e; }
-        .header p { font-size: 14px; color: #666; margin-top: 5px; }
-        
-        .dashboard { 
-            display: grid; 
-            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); 
-            gap: 18px; 
-            max-width: 1500px; 
-            margin: 0 auto; 
-        }
-        
-        .agent-card { 
-            background: var(--card-bg); 
-            border-radius: 14px; 
-            box-shadow: 0 3px 10px rgba(0,0,0,0.07); 
-            padding: 16px; 
-            display: flex; 
-            flex-direction: column; 
-            gap: 10px; 
-            border-top: 5px solid #ccc;
-            transition: all 0.3s ease;
-        }
-        .agent-card.on-break { border-top-color: var(--status-break); background: #fffdf5; }
-        .agent-card.available { border-top-color: var(--status-available); }
-        
-        .agent-name { 
-            font-size: 16px; 
-            font-weight: 700; 
-            color: #1a1a2e; 
-            text-align: center;
-            padding-bottom: 8px;
-            border-bottom: 2px dashed #e0e0e0;
-            line-height: 1.3;
-            min-height: 45px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .status-badge { 
-            font-size: 12px; 
-            padding: 5px 12px; 
-            border-radius: 20px; 
-            font-weight: 700; 
-            text-align: center;
-            align-self: center;
-        }
-        .status-badge.available { background: #e6f4ea; color: var(--status-available); }
-        .status-badge.break { background: #fef7e0; color: #b06000; }
-        
-        .schedule-info { 
-            display: flex; 
-            justify-content: center;
-            gap: 8px; 
-            font-size: 12px; 
-            color: #555; 
-        }
-        .schedule-info span { 
-            background: #f1f3f5; 
-            padding: 5px 10px; 
-            border-radius: 8px; 
-            font-weight: 600; 
-        }
-        
-        .stats { 
-            display: flex; 
-            justify-content: space-around; 
-            background: #f8f9fa; 
-            padding: 8px; 
-            border-radius: 10px; 
-            font-size: 12px; 
-            font-weight: 700; 
-            color: #444; 
-        }
-        
-        .log-entry { 
-            font-size: 11px; 
-            color: #666; 
-            background: #f1f3f5; 
-            padding: 5px; 
-            border-radius: 8px; 
-            text-align: center; 
-            font-weight: 600;
-        }
-        
-        .btn { 
-            width: 100%; 
-            padding: 12px; 
-            border: none; 
-            border-radius: 10px; 
-            font-family: 'Cairo', sans-serif; 
-            font-weight: 700; 
-            font-size: 15px; 
-            cursor: pointer; 
-            transition: all 0.2s; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            gap: 6px; 
-        }
-        .btn-start { background: var(--btn-start); color: white; }
-        .btn-start:hover { background: #0b8043; transform: translateY(-2px); }
-        .btn-end { background: var(--btn-end); color: white; animation: pulse 1.5s infinite; }
-        .btn-end:hover { background: #b31412; }
-        
-        @keyframes pulse { 
-            0% { transform: scale(1); } 
-            50% { transform: scale(1.02); } 
-            100% { transform: scale(1); } 
-        }
-        
-        .timer-display { 
-            text-align: center; 
-            font-size: 20px; 
-            font-weight: 700; 
-            color: #b06000; 
-            background: #fef7e0; 
-            padding: 8px; 
-            border-radius: 10px; 
-            letter-spacing: 2px; 
-            font-variant-numeric: tabular-nums; 
-        }
-        
-        .loading { text-align: center; padding: 40px; font-size: 16px; color: #666; }
-        .error-box { background: #fce8e6; color: #c5221f; padding: 15px; border-radius: 8px; text-align: center; max-width: 600px; margin: 20px auto; }
-    </style>
-</head>
-<body>
-    <div class="header">
-        <h1>📊 لوحة مراقبة فترات الراحة (Breaks)</h1>
-        <p>كل موظف له كارت وزرار خاص به | يتم التصفير تلقائياً كل يوم الساعة 12 بالليل</p>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>لوحة البريك</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Readex+Pro:wght@400;600;700&display=swap">
+<style>
+/* Layout: a dark departure-board header with a live flap clock, three status panels (about to leave / on break / next), a break timeline with a moving needle, then the editable roster. */
+:root{
+  --bg:#EDF1F5; --surface:#FFFFFF; --surface2:#F4F6F9; --fg:#101A28; --muted:#5A697C; --line:#D8DFE8;
+  --accent:#4650D0; --accent-soft:#E3E5FA; --on-accent:#FFFFFF;
+  --go:#0F8A52; --go-soft:#DCF2E6; --go-ink:#0A6039; --on-go:#FFFFFF;
+  --soon:#E09000; --soon-soft:#FDEFD0; --soon-ink:#7A4800; --on-soon:#2B1A00;
+  --done:#8392A6; --track:#DDE4EC; --chip:#E6EBF1; --field:#FFFFFF;
+  --board:#0F1A2B; --board-ink:#F2F6FB; --board-mute:#9FB0C6; --board-line:#2A3A55; --flap:#1D2C46;
+  --font-display:'Readex Pro','IBM Plex Sans Arabic',system-ui,sans-serif;
+  --font-body:'IBM Plex Sans Arabic','Readex Pro',system-ui,sans-serif;
+  --font-num:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B1220; --surface:#141E2F; --surface2:#1A2639; --fg:#E8EEF6; --muted:#93A2B8; --line:#26334A;
+    --accent:#8C96FF; --accent-soft:#242C5A; --on-accent:#0B1220;
+    --go:#3DD08A; --go-soft:#12392A; --go-ink:#7DE3B2; --on-go:#08281A;
+    --soon:#FFB534; --soon-soft:#44300A; --soon-ink:#FFD07F; --on-soon:#2B1A00;
+    --done:#6C7B90; --track:#26334A; --chip:#223049; --field:#0E1626;
+    --board:#162238; --board-ink:#F2F6FB; --board-mute:#9FB0C6; --board-line:#2F4263; --flap:#0F1A2E;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B1220; --surface:#141E2F; --surface2:#1A2639; --fg:#E8EEF6; --muted:#93A2B8; --line:#26334A;
+  --accent:#8C96FF; --accent-soft:#242C5A; --on-accent:#0B1220;
+  --go:#3DD08A; --go-soft:#12392A; --go-ink:#7DE3B2; --on-go:#08281A;
+  --soon:#FFB534; --soon-soft:#44300A; --soon-ink:#FFD07F; --on-soon:#2B1A00;
+  --done:#6C7B90; --track:#26334A; --chip:#223049; --field:#0E1626;
+  --board:#162238; --board-ink:#F2F6FB; --board-mute:#9FB0C6; --board-line:#2F4263; --flap:#0F1A2E;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg); font:15px/1.6 var(--font-body); direction:rtl;
+  padding-block:44px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.app{max-width:1080px;margin-inline:auto;display:grid;gap:18px}
+.app>*{min-width:0}
+button{font-family:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- board header ---------- */
+.board{background:var(--board);color:var(--board-ink);border-radius:20px;padding:20px;display:grid;gap:18px}
+.board-top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.brand h1{font:700 24px/1.2 var(--font-display);margin:0}
+.brand p{margin:4px 0 0;color:var(--board-mute);font-size:13px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.btn{
+  font:500 14px var(--font-body);color:inherit;background:transparent;border:1px solid var(--board-line);
+  border-radius:10px;padding:8px 12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;transition:background .2s,transform .15s
+}
+.btn:hover{background:rgba(255,255,255,.07)}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.clock{direction:ltr;display:flex;align-items:center;justify-content:center;gap:5px}
+.fl{
+  font:600 clamp(32px,8.6vw,66px)/1 var(--font-num);background:var(--flap);border-radius:8px;padding:.2em .2em;
+  min-width:.95em;text-align:center;position:relative;box-shadow:inset 0 -3px 0 rgba(0,0,0,.35);font-variant-numeric:tabular-nums
+}
+.fl::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.5)}
+.fl.tick{animation:flip .38s ease-out}
+.colon{font:600 clamp(26px,6.4vw,48px) var(--font-num);color:var(--board-mute);animation:blink 1s steps(2,jump-none) infinite}
+.ampm{font:600 16px var(--font-display);color:var(--board-mute);align-self:flex-end;margin:0 4px .5em}
+.stats{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.pill{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--board-line);border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:500}
+.pill b{font:600 15px var(--font-num)}
+.pill.hot{border-color:var(--soon);color:var(--soon)}
+.pill.go{border-color:var(--go);color:var(--go)}
+@keyframes flip{0%{transform:perspective(300px) rotateX(-80deg);opacity:.3}100%{transform:perspective(300px) rotateX(0);opacity:1}}
+@keyframes blink{50%{opacity:.15}}
+
+/* ---------- panels ---------- */
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.panel h2{font:600 16px var(--font-display);margin:0}
+.count{font:600 13px var(--font-num);background:var(--chip);border-radius:999px;padding:1px 10px;color:var(--muted)}
+.panel[data-kind="soon"] .count{background:var(--soon-soft);color:var(--soon-ink)}
+.panel[data-kind="go"] .count{background:var(--go-soft);color:var(--go-ink)}
+.list{display:grid;gap:8px;align-content:start}
+.empty{color:var(--muted);font-size:14px;padding:14px 4px;text-align:center}
+.item{display:flex;gap:12px;align-items:center;padding:10px;border-radius:12px;background:var(--surface2);animation:rise .4s both;min-width:0}
+.item.soon{background:var(--soon-soft);animation:rise .4s both,pulse 1.5s ease-in-out .4s infinite}
+.item.go{background:var(--go-soft)}
+.info{display:grid;gap:6px;min-width:0;flex:1}
+.meta{font-size:12.5px;color:var(--muted)}
+.item.soon .meta{color:var(--soon-ink)}
+.item.go .meta{color:var(--go-ink)}
+.ring{--p:100;width:58px;height:58px;border-radius:50%;flex:none;position:relative;display:grid;place-items:center;background:conic-gradient(var(--soon) calc(var(--p)*1%),var(--track) 0)}
+.ring::before{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--soon-soft)}
+.ring span{position:relative;font:600 13px var(--font-num);color:var(--soon-ink)}
+.when{flex:none;min-width:64px;text-align:center;font:600 14px var(--font-num);color:var(--accent);background:var(--accent-soft);border-radius:10px;padding:8px 6px;direction:rtl}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{direction:ltr;display:inline-flex;gap:6px;align-items:center;background:var(--chip);border-radius:999px;padding:2px 11px 2px 4px;font-size:13px;font-weight:500;max-width:100%;overflow-wrap:anywhere}
+.chip i{font-style:normal;font-size:16px;line-height:1;background:var(--surface);border-radius:50%;width:24px;height:24px;display:grid;place-items:center;flex:none}
+.item.soon .chip,.item.go .chip{background:var(--surface)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(224,144,0,.0)}50%{box-shadow:0 0 0 5px rgba(224,144,0,.28)}}
+
+/* ---------- bars ---------- */
+.bar{height:5px;border-radius:99px;background:var(--track);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--go);border-radius:inherit;transition:width 1s linear}
+.item.go .bar{background:rgba(0,0,0,.12)}
+
+/* ---------- timeline ---------- */
+.tl{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:10px}
+.sec-title{font:600 16px var(--font-display);margin:0;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.sec-title small{font:400 12.5px var(--font-body);color:var(--muted)}
+.tl-scroll{overflow-x:auto;direction:ltr;padding-bottom:6px}
+.tl-grid{display:grid;grid-template-columns:64px 1fr;gap:8px;min-width:760px;align-items:center}
+.tl-lab{font:500 12px var(--font-num);color:var(--muted)}
+.tl-axis{position:relative;height:22px}
+.tl-axis span{position:absolute;top:3px;transform:translateX(-50%);font:500 11px var(--font-num);color:var(--muted)}
+.tl-track{position:relative;height:36px;border-radius:8px;background:var(--surface2)}
+.gl{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.blk{
+  position:absolute;top:4px;bottom:4px;border-radius:6px;display:grid;place-items:center;font:600 12px var(--font-num);
+  background:var(--accent-soft);color:var(--accent);margin-left:1px;transition:background .4s,color .4s
+}
+.blk[data-st="soon"]{background:var(--soon);color:var(--on-soon)}
+.blk[data-st="active"]{background:var(--go);color:var(--on-go)}
+.blk[data-st="done"]{background:var(--track);color:var(--done)}
+.needle-wrap{grid-column:2;grid-row:1 / span 3;position:relative;pointer-events:none}
+.needle{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent);transition:left 1s linear}
+.needle b{position:absolute;top:0;left:50%;transform:translateX(-50%);background:var(--accent);color:var(--on-accent);font:600 11px var(--font-num);padding:1px 7px;border-radius:6px;white-space:nowrap}
+
+/* ---------- sheet ---------- */
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:14px}
+.save{font-size:12.5px;color:var(--muted);font-weight:500}
+.edit-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:12px;border:1px dashed var(--line);border-radius:12px;background:var(--surface2)}
+.edit-tools[hidden]{display:none!important}
+.fld{display:grid;gap:4px;font-size:12.5px;color:var(--muted);font-weight:500}
+.fld .in{width:92px}
+.btn2{
+  font:500 14px var(--font-body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;
+  padding:8px 12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;transition:border-color .2s,transform .15s
+}
+.btn2:hover{border-color:var(--accent)}
+.btn2:active{transform:scale(.97)}
+.btn2:focus-visible,.in:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn2.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn2.danger[data-armed="1"]{background:var(--soon);border-color:var(--soon);color:var(--on-soon)}
+.rows{display:grid;gap:10px}
+.row{
+  display:grid;grid-template-columns:44px minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;
+  padding:12px;border-radius:12px;background:var(--surface2);border:1.5px solid transparent;
+  animation:rise .45s both;animation-delay:calc(var(--i)*35ms);transition:border-color .3s
+}
+.rows.editing .row{grid-template-columns:44px minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) 44px}
+.row[data-hot="soon"]{border-color:var(--soon)}
+.row[data-hot="active"]{border-color:var(--go)}
+.head{display:contents}
+.num{width:36px;height:36px;border-radius:10px;background:var(--chip);display:grid;place-items:center;font:600 15px var(--font-num);color:var(--muted)}
+.row[data-hot="soon"] .num{background:var(--soon);color:var(--on-soon)}
+.row[data-hot="active"] .num{background:var(--go);color:var(--on-go)}
+.slot{display:grid;gap:6px;min-width:0}
+.slot-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.slot-label{font-size:12px;color:var(--muted);font-weight:500}
+.time{font:600 17px var(--font-num);direction:ltr;font-variant-numeric:tabular-nums}
+.st{font-size:12.5px;font-weight:600;border-radius:999px;padding:2px 10px;justify-self:start;background:var(--chip);color:var(--muted);transition:background .3s}
+.slot[data-st="soon"] .st{background:var(--soon-soft);color:var(--soon-ink)}
+.slot[data-st="active"] .st{background:var(--go-soft);color:var(--go-ink)}
+.slot[data-st="done"] .st{background:transparent;color:var(--done);padding-inline:0}
+.slot[data-st="done"] .time{color:var(--done)}
+.slot[data-st="soon"] .bar i{background:var(--soon)}
+.slot[data-st="done"] .bar i{background:var(--done)}
+.in{font:500 15px var(--font-body);color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
+.time-in{font-family:var(--font-num);direction:ltr;width:auto;max-width:140px}
+.name-in{direction:ltr;text-align:left}
+.del{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:17px;display:grid;place-items:center;padding:0;transition:background .2s}
+.del:hover{background:var(--soon-soft)}
+.del[data-armed="1"]{background:var(--soon);border-color:var(--soon);font-size:12px;font-weight:600;color:var(--on-soon)}
+.del:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+@media (max-width:760px){
+  .row,.rows.editing .row{grid-template-columns:1fr 1fr;gap:12px}
+  .head{grid-column:1 / -1;display:flex;gap:10px;align-items:center}
+  .head .who{flex:1;min-width:0}
+  .board{padding:16px}
+}
+
+/* ---------- toasts ---------- */
+.toasts{
+  position:fixed;left:0;right:0;bottom:0;display:grid;gap:8px;justify-items:center;pointer-events:none;
+  padding-top:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))
+}
+.toast{
+  pointer-events:auto;cursor:pointer;max-width:520px;width:100%;border-radius:14px;padding:12px 16px;font-weight:500;
+  background:var(--board);color:var(--board-ink);border:2px solid var(--accent);box-shadow:0 8px 28px rgba(0,0,0,.28);animation:toastin .45s cubic-bezier(.2,1.2,.4,1) both
+}
+.toast.soon{border-color:var(--soon)}
+.toast.go{border-color:var(--go)}
+.toast small{display:block;color:var(--board-mute);font-weight:400}
+.toast.out{animation:toastout .3s ease-in both}
+@keyframes toastin{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes toastout{to{opacity:0;transform:translateY(16px)}}
+
+.sig{
+  position:fixed;top:0;left:0;z-index:30;direction:ltr;white-space:nowrap;pointer-events:none;
+  background:var(--board);color:var(--board-ink);font:600 12.5px/1 var(--font-display);letter-spacing:.2px;
+  padding-top:calc(7px + env(safe-area-inset-top,0px));padding-bottom:7px;padding-right:12px;
+  padding-left:max(12px,env(safe-area-inset-left,0px));border-radius:0 0 12px 0;box-shadow:0 2px 10px rgba(0,0,0,.2)
+}
+.modal{
+  position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(8,14,26,.62);
+  padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))
+}
+.modal .card{
+  background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(100%,360px);
+  display:grid;gap:12px;box-shadow:0 18px 50px rgba(0,0,0,.4);animation:toastin .35s cubic-bezier(.2,1.2,.4,1) both
+}
+.modal .card.shake{animation:shake .4s}
+.modal h3{font:600 18px var(--font-display);margin:0}
+.modal p{margin:0;color:var(--muted);font-size:14px}
+.modal .err{color:var(--soon-ink);background:var(--soon-soft);border-radius:8px;padding:6px 10px;font-size:13.5px;font-weight:500}
+.modal .actions{display:flex;gap:8px}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+
+<div class="app" dir="rtl" lang="ar" id="app">
+
+  <header class="board">
+    <div class="board-top">
+      <div class="brand">
+        <h1>☕ لوحة البريك</h1>
+        <p id="dateLine"></p>
+      </div>
+      <div class="tools">
+        <button class="btn" id="editBtn" type="button" aria-pressed="false">✏️ تعديل الجدول</button>
+        <button class="btn" id="soundBtn" type="button" aria-pressed="false">🔔 تنبيه صوتي</button>
+      </div>
     </div>
-    <div class="dashboard" id="dashboard">
-        <div class="loading">⏳ جاري تحميل البيانات...</div>
+    <div class="clock" id="clock" aria-hidden="true"></div>
+    <span class="sr" id="srTime" role="timer"></span>
+    <div class="stats">
+      <span class="pill go">☕ في البريك <b id="stActive">0</b></span>
+      <span class="pill hot">⏰ جاهزين للخروج <b id="stSoon">0</b></span>
+      <span class="pill">✅ خلصوا <b id="stDone">0/0</b></span>
     </div>
+  </header>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <section class="panels" aria-label="حالة البريك">
+    <div class="panel" data-kind="soon">
+      <header><h2>⏰ جهّز نفسك للخروج</h2><span class="count" id="cSoon">0</span></header>
+      <div class="list" id="pSoon"></div>
+    </div>
+    <div class="panel" data-kind="go">
+      <header><h2>☕ في البريك دلوقتي</h2><span class="count" id="cGo">0</span></header>
+      <div class="list" id="pGo"></div>
+    </div>
+    <div class="panel" data-kind="next">
+      <header><h2>⏭️ الجايين بعدهم</h2><span class="count" id="cNext">0</span></header>
+      <div class="list" id="pNext"></div>
+    </div>
+  </section>
 
-    <script>
-        const SUPABASE_URL = 'https://fqxwhsammdpdhfsiomxo.supabase.co';
-        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZxeHdoc2FtbWRwZGhmc2lvbXhvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAwNzExODgsImV4cCI6MjEwNTY0NzE4OH0.eJhquiOyvB7yImJbaUgkhorgnhUpViSfbM8zmc2icq0';
+  <section class="sheet">
+    <div class="sec-title">
+      <span>📋 جدول البريك</span>
+      <span class="save" id="saveState"></span>
+    </div>
+    <div class="edit-tools" id="editTools" hidden>
+      <label class="fld" for="durIn">⏱️ مدة البريك (دقيقة)<input class="in" id="durIn" type="number" min="1" max="120" inputmode="numeric"></label>
+      <label class="fld" for="leadIn">⏰ التنبيه قبل (دقيقة)<input class="in" id="leadIn" type="number" min="1" max="60" inputmode="numeric"></label>
+      <label class="fld" for="newPw">🔑 باسورد جديد<input class="in" id="newPw" type="password" placeholder="4 حروف على الأقل" autocomplete="new-password" style="width:150px"></label>
+      <button class="btn2" id="pwSave" type="button">💾 حفظ الباسورد</button>
+      <button class="btn2 primary" id="addBtn" type="button">➕ إضافة صف</button>
+      <button class="btn2" id="sortBtn" type="button">🔃 ترتيب بالوقت</button>
+      <button class="btn2 danger" id="resetBtn" type="button">↩️ الجدول الأصلي</button>
+    </div>
+    <div class="rows" id="rows"></div>
+  </section>
+</div>
+<div class="sig">✨ Designed &amp; Created by Ali Adel</div>
+<div class="modal" id="pwModal" hidden role="dialog" aria-modal="true" aria-labelledby="pwTitle">
+  <form class="card" id="pwForm" autocomplete="off">
+    <h3 id="pwTitle">🔒 تعديل الجدول محمي</h3>
+    <p>اكتب الباسورد عشان تقدر تعدّل الأسماء والمواعيد.</p>
+    <input class="in" id="pwIn" type="password" placeholder="الباسورد" autocomplete="off" aria-label="الباسورد">
+    <div class="err" id="pwErr" hidden>❌ الباسورد غلط، جرّب تاني</div>
+    <div class="actions"><button class="btn2 primary" type="submit">🔓 فتح</button><button class="btn2" type="button" id="pwCancel">إلغاء</button></div>
+  </form>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
 
-        const { createClient } = supabase;
-        const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+<script>
+(function(){
+  "use strict";
+  var $=function(s){return document.querySelector(s)};
+  var LS="break-board-v2";
+  var DEFAULTS=[
+    ["Salma hussein","09:20","13:00"],
+    ["Hagar Ezat","09:40","13:20"],
+    ["Reda mahmoud - Ahmed Menshawy","10:00","13:40"],
+    ["Sherouk Shaban","10:20","14:00"],
+    ["Rokaya Ismail","10:40","14:20"],
+    ["Aya Hosny - Omnia Ashraf","11:00","14:40"],
+    ["Nada Aly - Rawan Ahmed","11:20","15:00"],
+    ["Esraa Aly - Esraa moustafa","11:40","15:20"],
+    ["Aliaa Tarek - nadin ali","12:00","15:40"],
+    ["Menna Ahmed","12:20","16:00"],
+    ["Mona Hassan","12:40","16:20"]
+  ];
+  var AV=["🦊","🐼","🦁","🐯","🐨","🐸","🦉","🐙","🦄","🐧","🐝","🦋","🐬","🦒","🐢","🦜","🐳","🦔","🐰","🐻"];
 
-        const agentsData = [
-            { id: '1-1', name: 'Abouzald', break1: 'AM 09:20', break2: 'PM 01:00' },
-            { id: '1-2', name: 'Mohamed Sayed', break1: 'AM 09:20', break2: 'PM 01:00' },
-            { id: '1-3', name: 'Reda mahmoud', break1: 'AM 09:20', break2: 'PM 01:00' },
-            { id: '2-1', name: 'Zenab sayed', break1: 'AM 09:40', break2: 'PM 01:20' },
-            { id: '2-2', name: 'Salma hussein', break1: 'AM 09:40', break2: 'PM 01:20' },
-            { id: '3-1', name: 'Mona Hassan', break1: 'AM 10:00', break2: 'PM 01:40' },
-            { id: '3-2', name: 'Mariam ahmed', break1: 'AM 10:00', break2: 'PM 01:40' },
-            { id: '4-1', name: 'Aliaa Tarek', break1: 'AM 10:20', break2: 'PM 02:00' },
-            { id: '4-2', name: 'Omnia Ashraf', break1: 'AM 10:20', break2: 'PM 02:00' },
-            { id: '5-1', name: 'Rawan Ahmed', break1: 'AM 10:40', break2: 'PM 02:20' },
-            { id: '5-2', name: 'Rokaya Ismail', break1: 'AM 10:40', break2: 'PM 02:20' },
-            { id: '6-1', name: 'Hagar Ezat', break1: 'AM 11:00', break2: 'PM 02:40' },
-            { id: '6-2', name: 'Heba tarek', break1: 'AM 11:00', break2: 'PM 02:40' },
-            { id: '7-1', name: 'Nadin ali', break1: 'AM 11:20', break2: 'PM 03:00' },
-            { id: '7-2', name: 'Noran Sayed', break1: 'AM 11:20', break2: 'PM 03:00' },
-            { id: '7-3', name: 'nermin ali', break1: 'AM 11:20', break2: 'PM 03:00' },
-            { id: '8-1', name: 'Esraa Aly', break1: 'AM 11:40', break2: 'PM 03:20' },
-            { id: '8-2', name: 'Esraa moustafa', break1: 'AM 11:40', break2: 'PM 03:20' },
-            { id: '9-1', name: 'Menna', break1: 'PM 12:00', break2: 'PM 03:40' },
-            { id: '9-2', name: 'Aliaa Saber', break1: 'PM 12:00', break2: 'PM 03:40' }
-        ];
+  function uid(){return "r"+Math.random().toString(36).slice(2,8)}
+  function pad(n){return (n<10?"0":"")+n}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function toSec(t){var m=/^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(t||""));if(!m)return null;var h=+m[1],mi=+m[2];if(h>23||mi>59)return null;return h*3600+mi*60}
+  function hhmm(s){return pad(Math.floor(s/3600)%24)+":"+pad(Math.floor(s%3600/60))}
+  function fmt12s(s){if(s==null)return "--:--";var h=Math.floor(s/3600)%24,m=Math.floor(s%3600/60),ap=h>=12?"PM":"AM";h=h%12||12;return pad(h)+":"+pad(m)+" "+ap}
+  function fmt12(t){return fmt12s(toSec(t))}
+  function mmss(sec){sec=Math.max(0,Math.ceil(sec));return pad(Math.floor(sec/60))+":"+pad(sec%60)}
+  function fmtDur(sec){var h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);if(h>0)return m?h+" س "+m+" د":h+" س";return Math.max(1,m)+" د"}
+  function splitNames(s){return String(s||"").split(/\s+-\s+|\s*[,،\/]\s*/).map(function(x){return x.trim()}).filter(Boolean)}
+  function emo(n){var h=0,x=n.toLowerCase();for(var i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))>>>0;return AV[h%AV.length]}
+  function chipsHTML(names){var a=splitNames(names);if(!a.length)return '<span class="chip">—</span>';return a.map(function(n){return '<span class="chip"><i>'+emo(n)+'</i>'+esc(n)+'</span>'}).join("")}
 
-        const BREAK_DURATION_MINUTES = 20;
-        let appState = {};
+  function defaults(){return {rows:DEFAULTS.map(function(r){return {id:uid(),names:r[0],b1:r[1],b2:r[2]}}),dur:20,lead:5}}
+  function clean(o){
+    var rows=(o&&Array.isArray(o.rows)?o.rows:[]).map(function(r){return {id:String(r.id||uid()),names:String(r.names||""),b1:String(r.b1||""),b2:String(r.b2||"")}});
+    var dur=parseInt(o&&o.dur,10),lead=parseInt(o&&o.lead,10);
+    var out={rows:rows,dur:dur>0&&dur<=120?dur:20,lead:lead>0&&lead<=60?lead:5};
+    if(o&&typeof o.pw==="string"&&o.pw)out.pw=o.pw;
+    return out;
+  }
+  var S;
+  try{var raw=localStorage.getItem(LS);S=raw?clean(JSON.parse(raw)):null;if(S&&!S.rows.length)S=null}catch(e){S=null}
+  if(!S)S=defaults();
 
-        // ========== تاريخ اليوم بصيغة YYYY-MM-DD ==========
-        function getTodayDate() {
-            const d = new Date();
-            const year = d.getFullYear();
-            const month = String(d.getMonth() + 1).padStart(2, '0');
-            const day = String(d.getDate()).padStart(2, '0');
-            return `${year}-${month}-${day}`;
-        }
+  var editing=false,soundOn=false,ac=null,TL=null,firstTick=true,scrolled=false;
+  var rowsEl=$("#rows"),tlEl=$("#tl");
 
-        async function initDatabase() {
-            for (const agent of agentsData) {
-                const { error } = await supabaseClient
-                    .from('breaks')
-                    .upsert({
-                        agent_id: agent.id,
-                        agent_name: agent.name,
-                        break1_schedule: agent.break1,
-                        break2_schedule: agent.break2
-                    }, { onConflict: 'agent_id', ignoreDuplicates: true });
-                if (error && error.code !== '23505') console.error('Init error:', error);
-            }
-        }
+  /* ---------- clock ---------- */
+  var clockEl=$("#clock"),cells=[];
+  (function buildClock(){
+    var html="";
+    for(var i=0;i<8;i++){
+      if(i===2||i===5)html+='<span class="colon">:</span>';
+      else html+='<span class="fl">0</span>';
+    }
+    html+='<span class="ampm" id="ampm">AM</span>';
+    clockEl.innerHTML=html;
+    cells=[].slice.call(clockEl.querySelectorAll(".fl"));
+  })();
+  var lastClock="";
+  function updateClock(d){
+    var h=d.getHours(),ap=h>=12?"PM":"AM";h=h%12||12;
+    var str=pad(h)+pad(d.getMinutes())+pad(d.getSeconds());
+    for(var i=0;i<6;i++){
+      if(lastClock[i]!==str[i]){
+        var c=cells[i];c.textContent=str[i];
+        c.classList.remove("tick");void c.offsetWidth;c.classList.add("tick");
+      }
+    }
+    if(lastClock.slice(0,4)!==str.slice(0,4)){
+      $("#srTime").textContent=pad(h)+":"+pad(d.getMinutes())+" "+ap;
+    }
+    lastClock=str;$("#ampm").textContent=ap;
+  }
+  try{$("#dateLine").textContent=new Date().toLocaleDateString("ar-EG-u-nu-latn",{weekday:"long",day:"numeric",month:"long"})+" · مواعيد البريك"}catch(e){$("#dateLine").textContent="مواعيد البريك"}
 
-        // ========== التصفير التلقائي - يعتمد على تاريخ اليوم ==========
-        async function checkAndResetDaily() {
-            const today = getTodayDate();
-            const lastReset = localStorage.getItem('last_reset_date');
-            
-            // لو التاريخ اتغير (يوم جديد) يتم التصفير
-            if (lastReset !== today) {
-                console.log('🔄 يوم جديد! يتم التصفير التلقائي...');
-                
-                const { error } = await supabaseClient
-                    .from('breaks')
-                    .update({
-                        total_breaks: 0,
-                        total_break_minutes: 0,
-                        last_break_duration: 0
-                    })
-                    .neq('agent_id', '___never_match___'); // شرط عشان يعدل الكل
-                
-                if (error) {
-                    console.error('Reset error:', error);
-                } else {
-                    localStorage.setItem('last_reset_date', today);
-                    console.log('✅ تم التصفير بنجاح لتاريخ:', today);
-                }
-            }
-        }
+  /* ---------- events ---------- */
+  function events(){
+    var out=[];
+    S.rows.forEach(function(r,i){
+      [1,2].forEach(function(k){
+        var s=toSec(k===1?r.b1:r.b2);if(s==null)return;
+        out.push({key:r.id+":"+k,rid:r.id,k:k,n:i+1,names:r.names,s:s,e:s+S.dur*60});
+      });
+    });
+    return out.sort(function(a,b){return a.s-b.s});
+  }
+  function status(e,now){
+    if(now>=e.e)return "done";
+    if(now>=e.s)return "active";
+    if(now>=e.s-S.lead*60)return "soon";
+    return "wait";
+  }
 
-        // دالة بتراقب الساعة عشان تصفر لما تبقى 12 بالليل
-        function scheduleMidnightReset() {
-            setInterval(async () => {
-                const now = new Date();
-                const hours = now.getHours();
-                const minutes = now.getMinutes();
-                
-                // لو الساعة 12:00 بالليل بالظبط (منتصف الليل)
-                if (hours === 0 && minutes === 0) {
-                    const today = getTodayDate();
-                    const lastReset = localStorage.getItem('last_reset_date');
-                    
-                    // نتأكد إننا مصفرناش النهاردة قبل كده عشان ميتكررش
-                    if (lastReset !== today) {
-                        console.log('⏰ الساعة 12 بالليل! يتم التصفير التلقائي...');
-                        await checkAndResetDaily();
-                        // بعد التصفير، نحدث الواجهة عشان الأرقام تتصفر قدام المستخدم
-                        await fetchState();
-                    }
-                }
-            }, 60000); // بتشتغل كل دقيقة
-        }
+  /* ---------- sheet ---------- */
+  function slotHTML(r,k){
+    var v=k===1?r.b1:r.b2;
+    var t=editing
+      ? '<input class="in time-in" type="time" data-k="'+k+'" value="'+esc(v)+'" aria-label="'+(k===1?"البريك الأول":"البريك التاني")+' للصف '+esc(r.names)+'">'
+      : '<b class="time">'+fmt12(v)+'</b>';
+    return '<div class="slot" data-k="'+k+'" data-st="wait"><div class="slot-head"><span class="slot-label">'+(k===1?"☕ البريك الأول":"🍽️ البريك التاني")+'</span>'+t+'</div><span class="st">—</span><div class="bar"><i></i></div></div>';
+  }
+  function renderSheet(){
+    rowsEl.classList.toggle("editing",editing);
+    rowsEl.innerHTML=S.rows.map(function(r,i){
+      var who=editing
+        ? '<input class="in name-in" value="'+esc(r.names)+'" placeholder="Name - Name" aria-label="أسماء الصف '+(i+1)+'">'
+        : '<div class="chips">'+chipsHTML(r.names)+'</div>';
+      return '<article class="row" data-rid="'+r.id+'" data-hot="" style="--i:'+i+'">'+
+        '<div class="head"><div class="num">'+(i+1)+'</div><div class="who">'+who+'</div></div>'+
+        slotHTML(r,1)+slotHTML(r,2)+
+        (editing?'<button class="del" type="button" data-del="1" aria-label="حذف الصف '+(i+1)+'">🗑️</button>':'')+
+        '</article>';
+    }).join("");
+    if(!S.rows.length)rowsEl.innerHTML='<div class="empty">الجدول فاضي. اضغط «تعديل الجدول» ثم «إضافة صف» 👆</div>';
+  }
 
-        async function fetchState() {
-            const { data, error } = await supabaseClient.from('breaks').select('*');
-            if (error) {
-                document.getElementById('dashboard').innerHTML = 
-                    '<div class="error-box">❌ خطأ في الاتصال بقاعدة البيانات: ' + error.message + '</div>';
-                return;
-            }
-            appState = {};
-            data.forEach(row => {
-                appState[row.agent_id] = {
-                    onBreak: row.on_break || false,
-                    startTime: row.start_time ? new Date(row.start_time).getTime() : null,
-                    endTime: row.end_time ? new Date(row.end_time).getTime() : null,
-                    totalBreaks: row.total_breaks || 0,
-                    totalBreakMinutes: row.total_break_minutes || 0,
-                    lastBreakDuration: row.last_break_duration || 0
-                };
-            });
-            renderDashboard();
-        }
+  /* ---------- timeline ---------- */
+  function renderTimeline(){
+    if(!tlEl)return;
+    var ev=events();
+    if(!ev.length){tlEl.innerHTML='<div class="empty" style="grid-column:1/-1">مفيش مواعيد لعرضها</div>';TL=null;return}
+    var min=Math.floor((Math.min.apply(null,ev.map(function(e){return e.s}))-1800)/1800)*1800;
+    var max=Math.ceil((Math.max.apply(null,ev.map(function(e){return e.e}))+1800)/1800)*1800;
+    TL={min:min,max:max};var span=max-min;
+    var ticks="",grid="";
+    for(var t=Math.ceil(min/3600)*3600;t<=max;t+=3600){
+      var x=((t-min)/span*100).toFixed(3);
+      ticks+='<span style="left:'+x+'%">'+fmt12s(t).replace(":00 "," ")+'</span>';
+      grid+='<i class="gl" style="left:'+x+'%"></i>';
+    }
+    function lane(k){
+      return '<div class="tl-track">'+grid+ev.filter(function(e){return e.k===k}).map(function(e){
+        var l=((e.s-min)/span*100).toFixed(3),w=((e.e-e.s)/span*100).toFixed(3);
+        return '<div class="blk" data-key="'+e.key+'" data-st="wait" style="left:'+l+'%;width:calc('+w+'% - 2px)" title="'+esc(e.names)+" · "+fmt12s(e.s)+'">'+e.n+'</div>';
+      }).join("")+'</div>';
+    }
+    tlEl.innerHTML=
+      '<div class="tl-lab"></div><div class="tl-axis">'+ticks+'</div>'+
+      '<div class="tl-lab">Break 1</div>'+lane(1)+
+      '<div class="tl-lab">Break 2</div>'+lane(2)+
+      '<div class="needle-wrap"><div class="needle" id="needle" hidden><b id="needleLbl"></b></div></div>';
+  }
+  function updateTimeline(now,ev){
+    if(!tlEl)return;
+    var map={};ev.forEach(function(e){map[e.key]=e});
+    [].forEach.call(tlEl.querySelectorAll(".blk"),function(b){var e=map[b.dataset.key];if(e&&b.dataset.st!==e.st)b.dataset.st=e.st});
+    var nd=$("#needle");if(!TL||!nd)return;
+    var p=(now-TL.min)/(TL.max-TL.min);
+    if(p<0||p>1){nd.hidden=true;return}
+    nd.hidden=false;nd.style.left=(p*100)+"%";$("#needleLbl").textContent=hhmm(now);
+    if(!scrolled){
+      scrolled=true;var sc=$("#tlScroll");
+      if(sc.scrollWidth>sc.clientWidth)sc.scrollLeft=Math.max(0,p*sc.scrollWidth-sc.clientWidth/2);
+    }
+  }
 
-        async function updateStateInDB(agentId) {
-            const state = appState[agentId];
-            if (!state) return;
-            const { error } = await supabaseClient
-                .from('breaks')
-                .update({
-                    on_break: state.onBreak,
-                    start_time: state.startTime ? new Date(state.startTime).toISOString() : null,
-                    end_time: state.endTime ? new Date(state.endTime).toISOString() : null,
-                    total_breaks: state.totalBreaks,
-                    total_break_minutes: state.totalBreakMinutes,
-                    last_break_duration: state.lastBreakDuration
-                })
-                .eq('agent_id', agentId);
-            if (error) console.error('Update error:', error);
-        }
+  /* ---------- panels ---------- */
+  function metaLine(e,icon){return icon+" رقم "+e.n+" · "+(e.k===1?"البريك الأول":"البريك التاني")+" · "+fmt12s(e.s)}
+  function itemHTML(e,kind){
+    var info='<div class="chips">'+chipsHTML(e.names)+'</div>';
+    if(kind==="soon")return '<div class="item soon" data-key="'+e.key+'"><div class="ring" data-ring><span data-cd></span></div><div class="info">'+info+'<div class="meta">'+metaLine(e,"⏰")+'</div></div></div>';
+    if(kind==="go")return '<div class="item go" data-key="'+e.key+'"><div class="info">'+info+'<div class="meta">'+metaLine(e,"☕")+' · باقي <b data-cd></b></div><div class="bar"><i data-bar></i></div></div></div>';
+    return '<div class="item" data-key="'+e.key+'"><div class="when" data-cd></div><div class="info">'+info+'<div class="meta">'+metaLine(e,"⏳")+'</div></div></div>';
+  }
+  function fillPanel(el,list,kind,emptyMsg){
+    var sig=list.map(function(e){return e.key+"|"+e.names+"|"+e.s+"|"+e.n}).join("~")+"#"+S.dur;
+    if(el._sig!==sig){
+      el._sig=sig;
+      el.innerHTML=list.length?list.map(function(e){return itemHTML(e,kind)}).join(""):'<div class="empty">'+emptyMsg+'</div>';
+    }
+  }
+  function updatePanels(ev,now){
+    var soon=ev.filter(function(e){return e.st==="soon"});
+    var act=ev.filter(function(e){return e.st==="active"});
+    var wait=ev.filter(function(e){return e.st==="wait"});
+    var next=wait.slice(0,3);
+    var allDone=ev.length>0&&!soon.length&&!act.length&&!wait.length;
+    fillPanel($("#pSoon"),soon,"soon","😌 مفيش حد على وشك الخروج");
+    fillPanel($("#pGo"),act,"go","🪑 الكل على الكراسي دلوقتي");
+    fillPanel($("#pNext"),next,"next",allDone?"🎉 خلصت كل البريكات النهارده":"لا يوجد بريكات جاية");
+    $("#cSoon").textContent=soon.length;$("#cGo").textContent=act.length;$("#cNext").textContent=wait.length;
+    var q=function(root,key,sel){return $(root).querySelector('[data-key="'+key+'"] '+sel)};
+    soon.forEach(function(e){
+      var left=e.s-now,r=q("#pSoon",e.key,"[data-ring]"),c=q("#pSoon",e.key,"[data-cd]");
+      if(r)r.style.setProperty("--p",(left/(S.lead*60)*100).toFixed(1));
+      if(c)c.textContent=mmss(left);
+    });
+    act.forEach(function(e){
+      var c=q("#pGo",e.key,"[data-cd]"),b=q("#pGo",e.key,"[data-bar]");
+      if(c)c.textContent=mmss(e.e-now);
+      if(b)b.style.width=Math.min(100,(now-e.s)/(e.e-e.s)*100)+"%";
+    });
+    next.forEach(function(e){var c=q("#pNext",e.key,"[data-cd]");if(c)c.textContent="بعد "+fmtDur(e.s-now)});
+    $("#stActive").textContent=act.length;$("#stSoon").textContent=soon.length;
+    $("#stDone").textContent=ev.filter(function(e){return e.st==="done"}).length+"/"+ev.length;
+  }
 
-        window.startBreak = async function(agentId) {
-            const state = appState[agentId];
-            if (!state || state.onBreak) return;
-            state.onBreak = true;
-            state.startTime = Date.now();
-            state.endTime = Date.now() + (BREAK_DURATION_MINUTES * 60 * 1000);
-            await updateStateInDB(agentId);
-            renderDashboard();
-        };
+  /* ---------- slots ---------- */
+  function updateSlots(ev,now){
+    var hot={};
+    ev.forEach(function(e){
+      var row=rowsEl.querySelector('.row[data-rid="'+e.rid+'"]');if(!row)return;
+      var slot=row.querySelector('.slot[data-k="'+e.k+'"]');if(!slot)return;
+      if(slot.dataset.st!==e.st)slot.dataset.st=e.st;
+      var txt=e.st==="active"?"☕ باقي "+mmss(e.e-now):e.st==="soon"?"⏰ بعد "+mmss(e.s-now):e.st==="done"?"✅ خلّص":"⏳ بعد "+fmtDur(e.s-now);
+      var st=slot.querySelector(".st");if(st.textContent!==txt)st.textContent=txt;
+      var pct=e.st==="active"?(now-e.s)/(e.e-e.s)*100:e.st==="soon"?(1-(e.s-now)/(S.lead*60))*100:e.st==="done"?100:0;
+      slot.querySelector(".bar i").style.width=Math.max(0,Math.min(100,pct)).toFixed(1)+"%";
+      if(e.st==="active")hot[e.rid]="active";
+      else if(e.st==="soon"&&hot[e.rid]!=="active")hot[e.rid]="soon";
+    });
+    [].forEach.call(rowsEl.querySelectorAll(".row"),function(row){
+      var h=hot[row.dataset.rid]||"";if(row.dataset.hot!==h)row.dataset.hot=h;
+    });
+  }
 
-        window.endBreak = async function(agentId) {
-            const state = appState[agentId];
-            if (!state || !state.onBreak) return;
-            const durationMs = Date.now() - state.startTime;
-            const durationMinutes = Math.round(durationMs / 60000);
-            
-            state.onBreak = false;
-            state.lastBreakDuration = durationMinutes;
-            state.totalBreaks += 1;
-            state.totalBreakMinutes += durationMinutes;
-            state.startTime = null;
-            state.endTime = null;
+  /* ---------- alerts ---------- */
+  var fired={};
+  function toast(kind,html,sub){
+    var el=document.createElement("div");el.className="toast "+kind;
+    el.innerHTML=html+(sub?"<small>"+sub+"</small>":"");
+    var box=$("#toasts");box.appendChild(el);
+    var kill=function(){if(!el.parentNode)return;el.classList.add("out");setTimeout(function(){el.remove()},300)};
+    el.addEventListener("click",kill);setTimeout(kill,9000);
+    while(box.children.length>3)box.removeChild(box.firstChild);
+  }
+  function beep(n){
+    if(!soundOn||!ac)return;
+    try{for(var i=0;i<n;i++){
+      var o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*0.28;
+      o.type="sine";o.frequency.value=n===1?660:880;o.connect(g);g.connect(ac.destination);
+      g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.25,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);
+      o.start(t);o.stop(t+0.25);
+    }}catch(e){}
+  }
+  function vib(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}
+  function alerts(ev,now){
+    ev.forEach(function(e){
+      var kS=e.key+":"+e.s+":soon",kG=e.key+":"+e.s+":go";
+      var label=e.names||("صف "+e.n),which=e.k===1?"البريك الأول":"البريك التاني";
+      if((e.st==="soon"||e.st==="active"||e.st==="done")&&!fired[kS]){
+        fired[kS]=1;
+        if(!firstTick&&e.st==="soon"){toast("soon","⏰ <b>"+esc(label)+"</b> جهّزوا نفسكم","البريك بعد "+S.lead+" دقايق · "+which+" · "+fmt12s(e.s));beep(1);vib([200]);}
+      }
+      if((e.st==="active"||e.st==="done")&&!fired[kG]){
+        fired[kG]=1;
+        if(!firstTick&&e.st==="active"){toast("go","☕ <b>"+esc(label)+"</b> يلا البريك!",which+" · لمدة "+S.dur+" دقيقة");beep(2);vib([200,100,200]);}
+      }
+    });
+    firstTick=false;
+  }
 
-            // تحديث تاريخ آخر تصفير عشان لو اليوم ده خلص ميعملش تصفير تاني
-            localStorage.setItem('last_reset_date', getTodayDate());
+  function tick(){
+    var d=new Date(),now=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();
+    updateClock(d);
+    var ev=events();ev.forEach(function(e){e.st=status(e,now)});
+    updateSlots(ev,now);updatePanels(ev,now);updateTimeline(now,ev);alerts(ev,now);
+  }
+  function renderAll(){renderSheet();renderTimeline();tick()}
 
-            await updateStateInDB(agentId);
-            renderDashboard();
-        };
+  /* ---------- persistence ---------- */
+  var ref=null,busy=false,again=false,timer=null,mode="local",pendingRemote=null;
+  function setState(m){
+    mode=m;
+    $("#saveState").textContent={saved:"💾 محفوظ ومتزامن",saving:"⏳ بيتحفظ…",local:"📱 محفوظ على الجهاز فقط",readonly:"👀 مش مسموح تعدّل من هنا"}[m]||"";
+  }
+  function payload(){var p={rows:S.rows.map(function(r){return {id:r.id,names:r.names,b1:r.b1,b2:r.b2}}),dur:S.dur,lead:S.lead};if(S.pw)p.pw=S.pw;return p}
+  function flush(){
+    if(!ref){setState("local");return}
+    if(busy){again=true;return}
+    busy=true;
+    ref.set(payload()).then(function(){setState("saved")},function(){setState("readonly")}).then(function(){busy=false;if(again){again=false;flush()}});
+  }
+  function save(){
+    try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+    if(!ref){setState("local");return}
+    setState("saving");clearTimeout(timer);timer=setTimeout(flush,700);
+  }
+  function changed(){save();renderTimeline();tick()}
+  function applyRemote(next){
+    if(JSON.stringify(next)===JSON.stringify(S))return;
+    S=next;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+    $("#durIn").value=S.dur;$("#leadIn").value=S.lead;renderAll();
+  }
+  document.addEventListener("focusout",function(){
+    setTimeout(function(){
+      if(pendingRemote&&!(document.activeElement&&document.activeElement.classList.contains("in"))){var p=pendingRemote;pendingRemote=null;applyRemote(p)}
+    },60);
+  });
+  (function connect(){
+    var c=window.claude;if(!c||!c.use){setState("local");return}
+    c.use("db").then(function(db){
+      if(!db){setState("local");return}
+      ref=db.doc("schedule/main");setState("saved");
+      ref.onSnapshot(function(snap){
+        if(!snap.exists||snap.metadata.hasPendingWrites)return;
+        var d=snap.data();if(!d||!Array.isArray(d.rows))return;
+        var next=clean(d);if(!next.rows.length&&d.rows.length)return;
+        if(document.activeElement&&document.activeElement.classList.contains("in")){pendingRemote=next;return}
+        applyRemote(next);
+      },function(){ref=null;setState("local")});
+    }).catch(function(){setState("local")});
+  })();
 
-        function renderDashboard() {
-            const container = document.getElementById('dashboard');
-            const now = Date.now();
-            
-            container.innerHTML = agentsData.map(agent => {
-                const state = appState[agent.id] || { onBreak: false, totalBreaks: 0, totalBreakMinutes: 0, lastBreakDuration: 0 };
-                const isOnBreak = state.onBreak;
-                let timerText = '';
-                if (isOnBreak && state.endTime) {
-                    const remaining = state.endTime - now;
-                    if (remaining > 0) {
-                        const mins = Math.floor(remaining / 60000);
-                        const secs = Math.floor((remaining % 60000) / 1000);
-                        timerText = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-                    } else {
-                        timerText = 'انتهى الوقت!';
-                    }
-                }
-                const lastBreakText = state.lastBreakDuration > 0 
-                    ? `آخر بريك: ${state.lastBreakDuration} دقيقة` 
-                    : 'لا يوجد بريك سابق';
+  /* ---------- interactions ---------- */
+  var DEFAULT_PW_HASH="de2cab6c7c149b823953f682a327038e39597f17429ae7567e2eee4cb5062ac9",unlocked=false;
+  function sha(str){
+    var enc=new TextEncoder().encode("break-board:"+str);
+    return crypto.subtle.digest("SHA-256",enc).then(function(b){return [].map.call(new Uint8Array(b),function(x){return ("0"+x.toString(16)).slice(-2)}).join("")});
+  }
+  function setEditing(on){
+    editing=on;var b=$("#editBtn");b.setAttribute("aria-pressed",editing);
+    b.textContent=editing?"✅ تم التعديل":"✏️ تعديل الجدول";
+    $("#editTools").hidden=!editing;renderSheet();tick();
+  }
+  function openPw(){
+    var i=$("#pwIn");$("#pwErr").hidden=true;i.value="";$("#pwModal").hidden=false;
+    setTimeout(function(){i.focus()},30);
+  }
+  function closePw(){$("#pwModal").hidden=true;$("#editBtn").focus()}
+  $("#editBtn").addEventListener("click",function(){
+    if(editing){unlocked=false;setEditing(false);return}
+    if(unlocked){setEditing(true);return}
+    openPw();
+  });
+  $("#pwCancel").addEventListener("click",closePw);
+  $("#pwModal").addEventListener("click",function(e){if(e.target===this)closePw()});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$("#pwModal").hidden)closePw()});
+  $("#pwForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    var err=$("#pwErr"),card=$("#pwForm");
+    sha($("#pwIn").value).then(function(h){
+      if(h===(S.pw||DEFAULT_PW_HASH)){unlocked=true;$("#pwModal").hidden=true;setEditing(true);return}
+      err.textContent="❌ الباسورد غلط، جرّب تاني";err.hidden=false;
+      card.classList.remove("shake");void card.offsetWidth;card.classList.add("shake");
+      $("#pwIn").select();
+    }).catch(function(){err.textContent="المتصفح ده مش قادر يتحقق من الباسورد";err.hidden=false});
+  });
+  $("#pwSave").addEventListener("click",function(){
+    var inp=$("#newPw"),v=inp.value;
+    if(v.length<4){toast("soon","🔑 الباسورد لازم يكون 4 حروف أو أكتر");return}
+    sha(v).then(function(h){S.pw=h;inp.value="";save();toast("go","🔑 تم تغيير الباسورد","هتحتاجه في المرة الجاية")});
+  });
+  $("#soundBtn").addEventListener("click",function(){
+    soundOn=!soundOn;this.setAttribute("aria-pressed",soundOn);
+    if(soundOn){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.resume)ac.resume();beep(1)}catch(e){}}
+  });
+  rowsEl.addEventListener("input",function(e){
+    var row=e.target.closest(".row");if(!row)return;
+    var r=S.rows.filter(function(x){return x.id===row.dataset.rid})[0];if(!r)return;
+    if(e.target.classList.contains("name-in"))r.names=e.target.value;
+    else if(e.target.classList.contains("time-in")){
+      if(toSec(e.target.value)==null)return;
+      if(e.target.dataset.k==="1")r.b1=e.target.value;else r.b2=e.target.value;
+    }else return;
+    changed();
+  });
+  var armTimers=new WeakMap();
+  function arm(btn,armedText,fn){
+    if(btn.dataset.armed==="1"){clearTimeout(armTimers.get(btn));btn.dataset.armed="0";fn();return}
+    var orig=btn.textContent;btn.dataset.armed="1";btn.textContent=armedText;
+    armTimers.set(btn,setTimeout(function(){btn.dataset.armed="0";btn.textContent=orig},3000));
+  }
+  rowsEl.addEventListener("click",function(e){
+    var b=e.target.closest("[data-del]");if(!b)return;
+    var row=b.closest(".row"),id=row.dataset.rid;
+    if(b.dataset.armed==="1"){
+      clearTimeout(armTimers.get(b));
+      S.rows=S.rows.filter(function(r){return r.id!==id});save();renderAll();return;
+    }
+    var orig=b.textContent;b.dataset.armed="1";b.textContent="متأكد؟";
+    armTimers.set(b,setTimeout(function(){b.dataset.armed="0";b.textContent=orig},3000));
+  });
+  $("#addBtn").addEventListener("click",function(){
+    var last=S.rows[S.rows.length-1];
+    var nb=function(t){var s=toSec(t);return s==null?"09:00":hhmm(s+20*60)};
+    S.rows.push({id:uid(),names:"",b1:last?nb(last.b1):"09:00",b2:last?nb(last.b2):"13:00"});
+    save();renderAll();
+    var ins=rowsEl.querySelectorAll(".name-in");var li=ins[ins.length-1];
+    if(li){li.focus();li.scrollIntoView({block:"center",behavior:"smooth"})}
+  });
+  $("#sortBtn").addEventListener("click",function(){
+    S.rows.sort(function(a,b){var x=toSec(a.b1),y=toSec(b.b1);return (x==null?1e9:x)-(y==null?1e9:y)});
+    save();renderAll();
+  });
+  $("#resetBtn").addEventListener("click",function(){
+    arm(this,"تأكيد الرجوع للأصلي؟",function(){var keepPw=S.pw;S=defaults();if(keepPw)S.pw=keepPw;$("#durIn").value=S.dur;$("#leadIn").value=S.lead;save();renderAll();$("#resetBtn").textContent="↩️ الجدول الأصلي"});
+  });
+  $("#durIn").addEventListener("input",function(){var v=parseInt(this.value,10);if(v>0&&v<=120){S.dur=v;changed()}});
+  $("#leadIn").addEventListener("input",function(){var v=parseInt(this.value,10);if(v>0&&v<=60){S.lead=v;changed()}});
 
-                return `
-                    <div class="agent-card ${isOnBreak ? 'on-break' : 'available'}">
-                        <div class="agent-name">${agent.name}</div>
-                        
-                        <div class="status-badge ${isOnBreak ? 'break' : 'available'}">
-                            ${isOnBreak ? '🟠 في بريك' : '🟢 متاح'}
-                        </div>
-                        
-                        <div class="schedule-info">
-                            <span>⏰ ${agent.break1}</span>
-                            <span>⏰ ${agent.break2}</span>
-                        </div>
-                        
-                        <div class="stats">
-                            <span>📊 عدد البريك: ${state.totalBreaks || 0}</span>
-                            <span>⏱️ الإجمالي: ${state.totalBreakMinutes || 0} دقيقة</span>
-                        </div>
-                        
-                        <div class="log-entry">${lastBreakText}</div>
-                        
-                        ${isOnBreak && timerText ? `<div class="timer-display">⏳ ${timerText}</div>` : ''}
-                        
-                        <div class="action-area">
-                            ${!isOnBreak 
-                                ? `<button class="btn btn-start" onclick="startBreak('${agent.id}')">▶️ بدء البريك</button>`
-                                : `<button class="btn btn-end" onclick="endBreak('${agent.id}')">⏹️ إنهاء البريك</button>`
-                            }
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
+  $("#durIn").value=S.dur;$("#leadIn").value=S.lead;
+  setState("local");
+  renderAll();
+  setInterval(tick,1000);
+})();
+</script>
 
-        function subscribeToRealtime() {
-            supabaseClient
-                .channel('public:breaks')
-                .on('postgres_changes', { event: '*', schema: 'public', table: 'breaks' }, (payload) => {
-                    fetchState();
-                })
-                .subscribe((status) => {
-                    console.log('Realtime status:', status);
-                });
-        }
-
-        setInterval(() => {
-            const anyoneOnBreak = Object.values(appState).some(s => s.onBreak);
-            if (anyoneOnBreak) renderDashboard();
-        }, 1000);
-
-        async function init() {
-            await checkAndResetDaily(); // تصفير أول ما الصفحة تفتح (لو يوم جديد)
-            await initDatabase();
-            await fetchState();
-            subscribeToRealtime();
-            scheduleMidnightReset(); // مراقبة الساعة 12 بالليل
-        }
-
-        init();
-    </script>
-</body>
-</html>
+</body></html>
