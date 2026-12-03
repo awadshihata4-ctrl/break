@@ -338,6 +338,132 @@ button{font-family:inherit}
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script>
+var FIREBASE_URL="";   /* الصق هنا رابط Firebase، مثال: https://my-break-default-rtdb.firebaseio.com */
+(function(){
+  var FB=String(FIREBASE_URL||"").trim().replace(/\/+$/,"");
+  if(window.claude)return;
+  /* ===== وضع بدون إعداد: مزامنة عبر ntfy.sh (مجاني وبدون حساب) ===== */
+  function ntfyMode(){
+    window.__sync={s:"wait"};
+    var BASE="https://ntfy.sh/break-60b27face89efe7b",CID=Math.random().toString(36).slice(2),state={},ls=[],tm=null,ready=false,onReady=null;
+    function fire(){clearTimeout(tm);tm=setTimeout(function(){if(ready)ls.slice().forEach(function(f){f()})},250)}
+    function connect(){
+      var es=new EventSource(BASE+"/sse?since=all");
+      es.onerror=function(){window.__sync={s:"fail",why:"ntfy.sh مش بيرد، النت ضعيف أو الشبكة بتحجبه"}};
+      es.onopen=function(){window.__sync={s:"ok"};setTimeout(function(){ready=true;if(onReady)onReady();fire()},1200)};
+      es.onmessage=function(ev){
+        try{
+          var m=JSON.parse(ev.data);if(m.event&&m.event!=="message")return;
+          var o=JSON.parse(m.message);if(o.c===CID)return;
+          if(o.d==null)delete state[o.p];else state[o.p]=o.d;
+          fire();
+        }catch(e){}
+      };
+    }
+    function send(p,d){
+      if(d==null)delete state[p];else state[p]=d;fire();
+      return fetch(BASE,{method:"POST",body:JSON.stringify({p:p,d:d==null?null:d,c:CID})}).then(function(r){if(!r.ok)throw new Error("http "+r.status)},function(e){throw e}).catch(function(e){window.__sync={s:"fail",why:"فشل الإرسال: "+(e&&e.message||"شبكة")};throw e});
+    }
+    function snapOf(id,data){return {id:id,exists:data!=null,data:function(){return data==null?undefined:data},metadata:{fromCache:false,hasPendingWrites:false}}}
+    function docRef(path){
+      var id=path.split("/").pop();
+      return {id:id,path:path,
+        get:function(){return Promise.resolve(snapOf(id,state[path]))},
+        set:function(d){return send(path,d)},
+        update:function(d){return send(path,Object.assign({},state[path]||{},d))},
+        delete:function(){return send(path,null)},
+        onSnapshot:function(next){
+          var last;var f=function(){var d=state[path],sg=JSON.stringify(d===undefined?null:d);if(sg!==last){last=sg;next(snapOf(id,d))}};
+          ls.push(f);if(ready)f();return function(){ls=ls.filter(function(x){return x!==f})};
+        }
+      };
+    }
+    function query(path,flt){
+      return {
+        where:function(f,op,v){return query(path,{f:f,v:v})},
+        onSnapshot:function(next){
+          var prev={},first=true;
+          var f=function(){
+            var data={},pre=path+"/";
+            Object.keys(state).forEach(function(k){if(k.indexOf(pre)===0){var v=state[k];if(!flt||(v&&v[flt.f]===flt.v))data[k.slice(pre.length)]=v}});
+            var ids=Object.keys(data),ch=[];
+            ids.forEach(function(k){var t=prev[k]===undefined?"added":JSON.stringify(prev[k])!==JSON.stringify(data[k])?"modified":null;if(t)ch.push({type:t,doc:snapOf(k,data[k])})});
+            Object.keys(prev).forEach(function(k){if(data[k]===undefined)ch.push({type:"removed",doc:snapOf(k,prev[k])})});
+            if(!first&&!ch.length)return;first=false;prev=data;
+            next({docs:ids.map(function(k){return snapOf(k,data[k])}),size:ids.length,empty:!ids.length,docChanges:function(){return ch},metadata:{fromCache:false,hasPendingWrites:false}});
+          };
+          ls.push(f);if(ready)f();return function(){ls=ls.filter(function(x){return x!==f})};
+        }
+      };
+    }
+    var db={doc:docRef,collection:function(p){var q=query(p);q.doc=function(id){return docRef(p+"/"+id)};return q}};
+    window.claude={use:function(n){
+      if(n!=="db"||!window.EventSource)return Promise.resolve(null);
+      return new Promise(function(res){
+        var t=setTimeout(function(){console.warn("ntfy غير متاح");if(!window.__sync||window.__sync.s!=="ok")window.__sync={s:"fail",why:"مفيش رد من ntfy.sh"};res(null)},7000);
+        onReady=function(){clearTimeout(t);res(db)};
+        connect();
+      });
+    }};
+  }
+  if(!FB){ntfyMode();return}
+  var pend=0,ver=0,POLL=3000;
+  function api(m,p,body,q){
+    return fetch(FB+"/"+p+".json"+(q||""),{method:m,body:body===undefined?undefined:JSON.stringify(body)})
+      .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()});
+  }
+  function write(m,p,body){pend++;ver++;return api(m,p,body).then(function(x){pend--;ver++;return x},function(e){pend--;ver++;throw e})}
+  function poll(get,fn){
+    var stop=false,last,timer;
+    function run(){
+      if(stop)return;
+      var v=ver;
+      get().then(function(data){
+        if(stop||pend||v!==ver)return;
+        var s=JSON.stringify(data===undefined?null:data);
+        if(s!==last){last=s;fn(data)}
+      }).catch(function(){}).then(function(){if(!stop)timer=setTimeout(run,POLL)});
+    }
+    run();
+    return function(){stop=true;clearTimeout(timer)};
+  }
+  function snapOf(id,data){return {id:id,exists:data!=null,data:function(){return data==null?undefined:data},metadata:{fromCache:false,hasPendingWrites:false}}}
+  function docRef(path){
+    var id=path.split("/").pop();
+    return {id:id,path:path,
+      get:function(){return api("GET",path).then(function(d){return snapOf(id,d)})},
+      set:function(d){return write("PUT",path,d).then(function(){})},
+      update:function(d){return write("PATCH",path,d).then(function(){})},
+      delete:function(){return write("DELETE",path).then(function(){})},
+      onSnapshot:function(next){return poll(function(){return api("GET",path)},function(d){next(snapOf(id,d))})}
+    };
+  }
+  function query(path,flt){
+    return {
+      where:function(f,op,v){return query(path,{f:f,v:v})},
+      onSnapshot:function(next){
+        var prev={};
+        return poll(function(){
+          var q=flt?"?orderBy="+encodeURIComponent('"'+flt.f+'"')+"&equalTo="+encodeURIComponent(JSON.stringify(flt.v)):"";
+          return api("GET",path,undefined,q);
+        },function(data){
+          data=data||{};var ids=Object.keys(data),ch=[];
+          ids.forEach(function(k){var t=prev[k]===undefined?"added":JSON.stringify(prev[k])!==JSON.stringify(data[k])?"modified":null;if(t)ch.push({type:t,doc:snapOf(k,data[k])})});
+          Object.keys(prev).forEach(function(k){if(data[k]===undefined)ch.push({type:"removed",doc:snapOf(k,prev[k])})});
+          prev=data;
+          next({docs:ids.map(function(k){return snapOf(k,data[k])}),size:ids.length,empty:!ids.length,docChanges:function(){return ch},metadata:{fromCache:false,hasPendingWrites:false}});
+        });
+      }
+    };
+  }
+  var db={doc:docRef,collection:function(p){var q=query(p);q.doc=function(id){return docRef(p+"/"+id)};return q}};
+  window.claude={use:function(n){
+    if(n!=="db")return Promise.resolve(null);
+    return api("GET","",undefined,"?shallow=true").then(function(){window.__sync={s:"ok"};return db},function(e){window.__sync={s:"fail",why:"Firebase: "+(e&&e.message||"خطأ")};return null});
+  }};
+})();
+</script>
+<script>
 (function(){
   "use strict";
   var $=function(s){return document.querySelector(s)};
