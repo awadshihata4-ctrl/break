@@ -251,6 +251,9 @@ button{font-family:inherit}
 .pr .acts{order:3;display:flex;gap:6px}
 .bb.undo{flex:0 0 auto}
 .sub{font-size:12px;color:var(--muted);font-weight:500;margin-top:-4px}
+.sync{border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px;text-align:center;background:rgba(255,255,255,.08);color:var(--board-ink)}
+.sync[data-s="ok"]{background:rgba(61,208,138,.2);color:#7DE3B2}
+.sync[data-s="fail"]{background:rgba(224,144,0,.25);color:#FFD07F}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
@@ -276,6 +279,7 @@ button{font-family:inherit}
       <span class="pill hot">⏰ جاهزين للخروج <b id="stSoon">0</b></span>
       <span class="pill">✅ خلصوا <b id="stDone">0/0</b></span>
     </div>
+    <div class="sync" id="syncBox" data-s="wait" role="status">⏳ بيتصل بزمايلك…</div>
   </header>
 
   <section class="how" aria-label="طريقة الاستخدام">
@@ -333,67 +337,6 @@ button{font-family:inherit}
 </div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script>
-var FIREBASE_URL="";   /* الصق هنا رابط Firebase، مثال: https://my-break-default-rtdb.firebaseio.com */
-(function(){
-  var FB=String(FIREBASE_URL||"").trim().replace(/\/+$/,"");
-  if(window.claude||!FB)return;
-  var pend=0,ver=0,POLL=3000;
-  function api(m,p,body,q){
-    return fetch(FB+"/"+p+".json"+(q||""),{method:m,body:body===undefined?undefined:JSON.stringify(body)})
-      .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()});
-  }
-  function write(m,p,body){pend++;ver++;return api(m,p,body).then(function(x){pend--;ver++;return x},function(e){pend--;ver++;throw e})}
-  function poll(get,fn){
-    var stop=false,last,timer;
-    function run(){
-      if(stop)return;
-      var v=ver;
-      get().then(function(data){
-        if(stop||pend||v!==ver)return;
-        var s=JSON.stringify(data===undefined?null:data);
-        if(s!==last){last=s;fn(data)}
-      }).catch(function(){}).then(function(){if(!stop)timer=setTimeout(run,POLL)});
-    }
-    run();
-    return function(){stop=true;clearTimeout(timer)};
-  }
-  function snapOf(id,data){return {id:id,exists:data!=null,data:function(){return data==null?undefined:data},metadata:{fromCache:false,hasPendingWrites:false}}}
-  function docRef(path){
-    var id=path.split("/").pop();
-    return {id:id,path:path,
-      get:function(){return api("GET",path).then(function(d){return snapOf(id,d)})},
-      set:function(d){return write("PUT",path,d).then(function(){})},
-      update:function(d){return write("PATCH",path,d).then(function(){})},
-      delete:function(){return write("DELETE",path).then(function(){})},
-      onSnapshot:function(next){return poll(function(){return api("GET",path)},function(d){next(snapOf(id,d))})}
-    };
-  }
-  function query(path,flt){
-    return {
-      where:function(f,op,v){return query(path,{f:f,v:v})},
-      onSnapshot:function(next){
-        var prev={};
-        return poll(function(){
-          var q=flt?"?orderBy="+encodeURIComponent('"'+flt.f+'"')+"&equalTo="+encodeURIComponent(JSON.stringify(flt.v)):"";
-          return api("GET",path,undefined,q);
-        },function(data){
-          data=data||{};var ids=Object.keys(data),ch=[];
-          ids.forEach(function(k){var t=prev[k]===undefined?"added":JSON.stringify(prev[k])!==JSON.stringify(data[k])?"modified":null;if(t)ch.push({type:t,doc:snapOf(k,data[k])})});
-          Object.keys(prev).forEach(function(k){if(data[k]===undefined)ch.push({type:"removed",doc:snapOf(k,prev[k])})});
-          prev=data;
-          next({docs:ids.map(function(k){return snapOf(k,data[k])}),size:ids.length,empty:!ids.length,docChanges:function(){return ch},metadata:{fromCache:false,hasPendingWrites:false}});
-        });
-      }
-    };
-  }
-  var db={doc:docRef,collection:function(p){var q=query(p);q.doc=function(id){return docRef(p+"/"+id)};return q}};
-  window.claude={use:function(n){
-    if(n!=="db")return Promise.resolve(null);
-    return api("GET","",undefined,"?shallow=true").then(function(){return db},function(){console.warn("Firebase غير متاح: هيشتغل محلياً");return null});
-  }};
-})();
-</script>
 <script>
 (function(){
   "use strict";
@@ -653,6 +596,19 @@ var FIREBASE_URL="";   /* الصق هنا رابط Firebase، مثال: https://
       var o=bkText(r,nowMs);if(el.textContent!==o.t)el.textContent=o.t;el.parentNode.classList.toggle("over",o.over);
     });
   }
+  function updateSync(){
+    var el=$("#syncBox"),sy=window.__sync,s,t;
+    if(sy){
+      s=sy.s;
+      t=s==="ok"?"🟢 متصل بزمايلك — اللي بتعمله بيظهر لهم":s==="fail"?"🔴 مش متصل بزمايلك"+(sy.why?" ("+sy.why+")":"")+" — اللي بتعمله بيظهر عندك بس":"⏳ بيتصل بزمايلك…";
+    }else{
+      s=ref?"ok":"fail";
+      t=ref?"🟢 متصل بزمايلك — اللي بتعمله بيظهر لهم":"🔴 مش متصل بزمايلك — اللي بتعمله بيظهر عندك بس";
+    }
+    t+=" · v5";
+    if(el.dataset.s!==s)el.dataset.s=s;
+    if(el.textContent!==t)el.textContent=t;
+  }
   function updateLive(){
     var nowMs=Date.now(),box=$("#pLive");
     var open=Object.keys(BK).map(function(id){var r=BK[id];return {id:id,r:r}}).filter(function(x){return x.r&&!x.r.e}).sort(function(a,b){return a.r.s-b.r.s});
@@ -755,7 +711,7 @@ var FIREBASE_URL="";   /* الصق هنا رابط Firebase، مثال: https://
     var d=new Date(),now=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();
     updateClock(d);
     var ev=events();ev.forEach(function(e){e.st=status(e,now)});
-    updateSlots(ev,now);updatePanels(ev,now);updateLive();updateTimeline(now,ev);alerts(ev,now);
+    updateSlots(ev,now);updatePanels(ev,now);updateLive();updateSync();updateTimeline(now,ev);alerts(ev,now);
   }
   function renderAll(){renderSheet();renderTimeline();tick()}
 
