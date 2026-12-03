@@ -427,7 +427,7 @@ var FIREBASE_URL="";   /* الصق هنا رابط Firebase، مثال: https://
   function emo(n){var h=0,x=n.toLowerCase();for(var i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))>>>0;return AV[h%AV.length]}
   function chipsHTML(names){var a=splitNames(names);if(!a.length)return '<span class="chip">—</span>';return a.map(function(n){return '<span class="chip"><i>'+emo(n)+'</i>'+esc(n)+'</span>'}).join("")}
 
-  function defaults(){return {rows:DEFAULTS.map(function(r){return {id:uid(),names:r[0],b1:r[1],b2:r[2]}}),dur:20,lead:5}}
+  function defaults(){return {rows:DEFAULTS.map(function(r,i){return {id:"d"+(i+1),names:r[0],b1:r[1],b2:r[2]}}),dur:20,lead:5}}
   function clean(o){
     var rows=(o&&Array.isArray(o.rows)?o.rows:[]).map(function(r){return {id:String(r.id||uid()),names:String(r.names||""),b1:String(r.b1||""),b2:String(r.b2||"")}});
     var dur=parseInt(o&&o.dur,10),lead=parseInt(o&&o.lead,10);
@@ -596,7 +596,7 @@ var FIREBASE_URL="";   /* الصق هنا رابط Firebase، مثال: https://
 
   /* ---------- real break log (who actually started / ended) ---------- */
   var DAY=(function(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())})();
-  var LK="break-log-"+DAY,BK={},bcol=null,bFirst=true,mine={};
+  var LK="break-log-"+DAY,BK={},bcol=null,bFirst=true,mine={},unsyn={},warned={};
   try{BK=JSON.parse(localStorage.getItem(LK)||"{}")||{}}catch(e){BK={}}
   function bkLocal(){try{localStorage.setItem(LK,JSON.stringify(BK))}catch(e){}}
   function bkId(rid,k,i){return DAY+"_"+rid+"_"+k+"_"+i}
@@ -605,8 +605,13 @@ var FIREBASE_URL="";   /* الصق هنا رابط Firebase، مثال: https://
     mine[id]=Date.now();
     if(v)BK[id]=v;else delete BK[id];
     bkLocal();
-    if(bcol){var d=bcol.doc(id),pr=v?d.set(v):d.delete();pr.catch(function(){toast("soon","⚠️ مقدرتش أحفظ على السيرفر","محفوظ على جهازك بس")})}
+    unsyn[id]=v||null;bkSend(id);
     tick();
+  }
+  function bkSend(id){
+    var v=unsyn[id];if(v===undefined||!bcol)return;
+    var d=bcol.doc(id),pr=v?d.set(v):d.delete();
+    pr.then(function(){if(unsyn[id]===v)delete unsyn[id]},function(){if(!warned[id]){warned[id]=1;toast("soon","⚠️ مقدرتش أحفظ على السيرفر","محفوظ على جهازك وهحاول تاني")}});
   }
   function bkText(r,nowMs){
     var lim=S.dur*60,txt;
@@ -685,6 +690,7 @@ var FIREBASE_URL="";   /* الصق هنا رابط Firebase، مثال: https://
           toast(v.e?"soon":"go",(v.e?"✅ ":"☕ ")+"<b>"+esc(v.p)+"</b> "+(v.e?"رجع من البريك":"بدأ البريك"),fmt12s(msSec(v.e||v.s)));
         });
       }
+      Object.keys(unsyn).forEach(function(id){if(unsyn[id])next[id]=unsyn[id];else delete next[id];bkSend(id)});
       bFirst=false;BK=next;bkLocal();tick();
     },function(){bcol=null});
   }
